@@ -37,6 +37,62 @@ let activeCategory = '';
 let unsubscribeWebsites = null;
 let toastTimer;
 
+// Optional voice note: recorded in the browser and saved with the website.
+let audioData = '';
+let recorder = null;
+let player = null;
+function showAudio(data) {
+  audioData = data || '';
+  $('audioPreview').src = audioData;
+  $('audioPreview').classList.toggle('hidden', !audioData);
+  $('removeAudio').classList.toggle('hidden', !audioData);
+}
+function recordingEnded() {
+  recorder = null;
+  $('recordBtn').textContent = '⏺ تۆمارکردن';
+  $('saveWebsite').disabled = false;
+}
+function stopRecording(discard=false) {
+  if (!recorder) return;
+  if (discard) { recorder.discard = true; recorder.stop(); recordingEnded(); }
+  else recorder.stop();
+}
+async function toggleRecording() {
+  if (recorder) { stopRecording(); return; }
+  $('recordBtn').disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    const current = new MediaRecorder(stream, {audioBitsPerSecond:24000});
+    const parts = [];
+    const timer = setTimeout(() => { if (recorder === current) stopRecording(); }, 30000);
+    current.ondataavailable = event => parts.push(event.data);
+    current.onstop = () => {
+      clearTimeout(timer);
+      stream.getTracks().forEach(track => track.stop());
+      if (current.discard) return;
+      const reader = new FileReader();
+      reader.onload = () => { showAudio(reader.result); recordingEnded(); };
+      reader.readAsDataURL(new Blob(parts, {type:current.mimeType}));
+    };
+    recorder = current;
+    current.start();
+    $('recordBtn').textContent = '⏹ وەستان';
+    $('saveWebsite').disabled = true;
+    // The person left the form while the browser was asking for the microphone.
+    if (!$('addPage').classList.contains('active-page')) stopRecording(true);
+  } catch { showToast('نەتوانرا مایکرۆفۆن بکرێتەوە. ڕێگەی پێ بدە لە وێبگەڕەکە.'); }
+  finally { $('recordBtn').disabled = false; }
+}
+function playAudio(id) {
+  const site = websites.find(item => item.id === id);
+  if (!site?.audio) return;
+  const same = player?.siteId === id && !player.paused;
+  player?.pause();
+  if (same) return;
+  player = new Audio(site.audio);
+  player.siteId = id;
+  player.play().catch(() => showToast('نەتوانرا دەنگەکە لێبدرێت.'));
+}
 function escapeHtml(value='') {
   return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
@@ -111,7 +167,7 @@ function makeCard(site) {
     </div>
     <p class="card-description">${escapeHtml(site.description || site.usage || 'هیچ ڕوونکردنەوەیەک تۆمار نەکراوە.')}</p>
     <div class="card-meta"><span class="meta-chip">${escapeHtml(site.category || 'بێ پۆل')}</span>${site.usage ? `<span class="meta-chip">${escapeHtml(site.usage)}</span>`:''}</div>
-    <div class="card-footer"><a class="open-link" href="${escapeHtml(url || '#')}" target="_blank" rel="noopener noreferrer" ${url?'':'aria-disabled="true"'}>کردنەوەی وێبسایت ↗</a><div class="card-actions"><button class="icon-action" data-action="edit" data-id="${escapeHtml(site.id)}" title="دەستکاری">✎</button><button class="icon-action" data-action="delete" data-id="${escapeHtml(site.id)}" title="سڕینەوە">⌫</button></div></div>
+    <div class="card-footer"><a class="open-link" href="${escapeHtml(url || '#')}" target="_blank" rel="noopener noreferrer" ${url?'':'aria-disabled="true"'}>کردنەوەی وێبسایت ↗</a><div class="card-actions">${site.audio ? `<button class="icon-action" data-action="play" data-id="${escapeHtml(site.id)}" title="گوێگرتن">🔊</button>` : ''}<button class="icon-action" data-action="edit" data-id="${escapeHtml(site.id)}" title="دەستکاری">✎</button><button class="icon-action" data-action="delete" data-id="${escapeHtml(site.id)}" title="سڕینەوە">⌫</button></div></div>
   </article>`;
 }
 function renderCategoryNav() {
@@ -128,17 +184,21 @@ function render() {
     .map(item => item.site);
   const favorites = filtered.filter(site => site.favorite);
   $('favoriteCount').textContent = websites.filter(site => site.favorite).length;
-  $('websiteCount').textContent = filtered.length;
+  // Nothing is listed until a category is picked or something is typed, so the page stays fast.
+  const browsing = !!activeCategory || !!query.trim();
+  $('websiteCount').textContent = browsing ? filtered.length : websites.length;
+  $('pickHint').classList.toggle('hidden', browsing);
   $('favoritesGrid').innerHTML = favorites.map(makeCard).join('');
   $('favoritesEmpty').classList.toggle('hidden', favorites.length > 0 || (!!query || !!activeCategory));
-  $('websitesGrid').innerHTML = filtered.map(makeCard).join('');
-  $('websitesEmpty').classList.toggle('hidden', filtered.length > 0);
+  $('websitesGrid').innerHTML = browsing ? filtered.map(makeCard).join('') : '';
+  $('websitesEmpty').classList.toggle('hidden', !browsing || filtered.length > 0);
   $('allHeading').textContent = query ? 'ئەنجامی گەڕان' : activeCategory || 'هەموو وێبسایتەکان';
   $('activeFilters').textContent = [activeCategory,query ? `گەڕان: ${query}` : ''].filter(Boolean).join(' • ');
   $('clearSearch').classList.toggle('hidden', !query);
   renderCategoryNav();
 }
 function showPage(page) {
+  if (page !== 'add') stopRecording(true);
   $('homePage').classList.toggle('active-page', page === 'home');
   $('addPage').classList.toggle('active-page', page === 'add');
   document.querySelectorAll('.nav-link').forEach(btn => btn.classList.toggle('active', btn.dataset.page === page));
@@ -146,7 +206,9 @@ function showPage(page) {
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function resetForm() {
+  stopRecording(true);
   $('websiteForm').reset();
+  showAudio('');
   $('editId').value = '';
   $('formTitle').textContent = 'زیادکردنی وێبسایتێکی نوێ';
   $('saveWebsite').innerHTML = 'هەڵگرتنی وێبسایت <span>↙</span>';
@@ -157,7 +219,9 @@ function resetForm() {
 function editWebsite(id) {
   const site = websites.find(item => item.id === id);
   if (!site) return;
+  resetForm();
   $('editId').value = id;
+  showAudio(site.audio);
   $('siteUrl').value = site.url || '';
   $('siteName').value = site.name || '';
   $('siteCategory').value = site.category || '';
@@ -264,10 +328,13 @@ document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const {action,id} = button.dataset;
+  if (action === 'play') playAudio(id);
   if (action === 'favorite') toggleFavorite(id);
   if (action === 'edit') editWebsite(id);
   if (action === 'delete') deleteWebsite(id);
 });
+$('recordBtn').addEventListener('click', toggleRecording);
+$('removeAudio').addEventListener('click', () => showAudio(''));
 $('cancelEdit').addEventListener('click', () => { resetForm(); showPage('home'); });
 $('websiteForm').addEventListener('submit', async event => {
   event.preventDefault();
@@ -283,6 +350,7 @@ $('websiteForm').addEventListener('submit', async event => {
     usage:$('siteUsage').value.trim(),
     keywords:$('siteKeywords').value.trim(),
     favorite:$('siteFavorite').checked,
+    audio:audioData || null,
     updatedAt:Date.now()
   };
   if (!site.name || !site.category) return;
@@ -344,6 +412,8 @@ onAuthStateChanged(auth, user => {
   if (!user) {
     websites = [];
     customCategories = [];
+    player?.pause();
+    resetForm();
     activeCategory = '';
     $('categoryDialog').close();
     fillCategories();

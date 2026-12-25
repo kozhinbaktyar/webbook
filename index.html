@@ -81,6 +81,7 @@
           </div>
           <div id="activeFilters" class="active-filters"></div>
           <div id="websitesGrid" class="website-grid"></div>
+          <div id="pickHint" class="empty-state"><span class="empty-icon">🗂️</span><strong>پۆلێک هەڵبژێرە یان بگەڕێ</strong><p>وێبسایتەکان دوای ئەوە دەردەکەون.</p></div>
           <div id="websitesEmpty" class="empty-state hidden"><span class="empty-icon">⌕</span><strong>هیچ وێبسایتێک نەدۆزرایەوە</strong><p>وشەیەکی تر تاقی بکەرەوە، یان وێبسایتێکی نوێ زیاد بکە.</p><button class="secondary-btn" data-go-add>＋ زیادکردنی وێبسایت</button></div>
         </section>
       </section>
@@ -100,6 +101,11 @@
             <label class="field full-field"><span>ڕوونکردنەوەی وێبسایت</span><textarea id="siteDescription" rows="4" placeholder="ئەم وێبسایتە بۆ چی بەکاردێت؟ چ جۆرە کێشەیەک چارەسەر دەکات؟"></textarea></label>
             <label class="field full-field"><span>شوێنی بەکارهێنان / ئەرکی تایبەت</span><input id="siteUsage" type="text" placeholder="بۆ نموونە: چارەسەری کێشەی شارژ، باتری و شاشەی مۆبایل" /></label>
             <label class="field full-field"><span>وشەی سەرەکی بۆ گەڕان (بە کۆما جیا بکەرەوە)</span><input id="siteKeywords" type="text" placeholder="مۆبایل، باتری، شارژ، چاککردنەوە" /></label>
+          </div>
+          <div class="voice-box">
+            <strong>🎙️ دەنگی خۆت (ئارەزوومەندانە، تا ٣٠ چرکە)</strong>
+            <div class="voice-actions"><button type="button" id="recordBtn" class="secondary-btn">⏺ تۆمارکردن</button><button type="button" id="removeAudio" class="text-btn hidden">سڕینەوەی دەنگ</button></div>
+            <audio id="audioPreview" class="hidden" controls></audio>
           </div>
           <label class="favorite-toggle"><input id="siteFavorite" type="checkbox" /><span class="toggle-star">★</span><span><strong>زیادکردن بۆ وێبسایتە دڵخوازەکان</strong><small>لە لاپەڕەی سەرەکی لە بەشی دڵخوازەکان پیشان دەدرێت.</small></span></label>
           <div class="form-actions"><button type="button" id="cancelEdit" class="secondary-btn hidden">پاشگەزبوونەوە</button><button type="submit" id="saveWebsite" class="primary-btn">هەڵگرتنی وێبسایت <span>↙</span></button></div>
