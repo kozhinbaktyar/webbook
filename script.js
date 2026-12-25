@@ -31,7 +31,13 @@ let toastTimer;
 function escapeHtml(value='') {
   return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
-function normalized(value='') { return String(value).toLocaleLowerCase().normalize('NFKC').trim(); }
+// Fold letter variants so different keyboards still match (ي/ی, ك/ک, ڕ/ر ...).
+function normalized(value='') {
+  return String(value).normalize('NFKC').toLocaleLowerCase()
+    .replace(/ه\u200c/g,'ە').replace(/[\u200c-\u200f\u0640\u064b-\u065f]/g,'')
+    .replace(/[يىێئ]/g,'ی').replace(/ك/g,'ک').replace(/ڕ/g,'ر').replace(/ڵ/g,'ل').replace(/ۆ/g,'و').replace(/ة/g,'ە')
+    .trim();
+}
 function safeUrl(value) {
   try { const url = new URL(value); return ['http:','https:'].includes(url.protocol) ? url.href : ''; }
   catch { return ''; }
@@ -55,14 +61,28 @@ function fillCategories() {
   $('categoryNav').innerHTML = `<button class="category-link active" data-category=""><span class="cat-dot"></span> هەموو پۆلەکان</button>` + CATEGORIES.map(c => `<button class="category-link" data-category="${escapeHtml(c)}"><span class="cat-dot"></span>${escapeHtml(c)}</button>`).join('');
 }
 function getDomain(url) { try { return new URL(url).hostname.replace(/^www\./,''); } catch { return url; } }
-function websiteSearchText(site) {
-  return normalized([site.name,site.url,site.description,site.category,site.usage,site.keywords].join(' '));
+// Words that describe the question, not the problem.
+const STOP_WORDS = new Set(['من','تۆ','ئەو','ئەم','لە','بۆ','بە','و','کە','چۆن','چی','چیە','کام','هەیە','هەمە','نییە','کێشە','کێشەی','کێشەیەک','کێشەیەکم','دەمەوێت','ئەمەوێت','دەبێت','ئەبێت','دەکات','ئەکات','وێبسایت','وێبسایتێک','the','a','an','how','to','my','for','i','is','of','and','with','problem','website'].map(word => normalized(word)));
+const SUFFIXES = ['ەکانم','ەکان','ەکەم','ەکەت','ەکە','یەکم','یەک','ێکم','ێک','کان','م'].map(suffix => normalized(suffix));
+function searchTerms(query) {
+  const words = normalized(query).split(/[\s,،.!?؟:;؛()«»"'\/\\-]+/).filter(Boolean);
+  const useful = words.filter(word => word.length > 1 && !STOP_WORDS.has(word));
+  return (useful.length ? useful : words).map(word => {
+    const suffix = SUFFIXES.find(end => word.endsWith(end) && word.length - end.length >= 3);
+    return suffix ? word.slice(0, -suffix.length) : word;
+  });
 }
-function matchesSearch(site, query) {
-  if (!query) return true;
-  // AND matching: every typed word must appear somewhere in this website's saved details.
-  const haystack = websiteSearchText(site);
-  return normalized(query).split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
+// Higher score = closer match. 0 = no match.
+function searchScore(site, terms) {
+  const fields = [[site.name,5],[site.keywords,4],[site.usage,3],[site.description,2],[site.category,1],[site.url,1]]
+    .map(([text,weight]) => [normalized(text || ''),weight]);
+  let matched = 0, points = 0;
+  for (const term of terms) {
+    const weight = fields.reduce((sum,[text,w]) => sum + (text.includes(term) ? w : 0), 0);
+    if (weight) { matched++; points += weight; }
+  }
+  // Matching more of the words counts more than repeating one word.
+  return matched * 100 + points;
 }
 function makeCard(site) {
   const url = safeUrl(site.url);
@@ -85,7 +105,12 @@ function renderCategoryNav() {
 function render() {
   const query = $('searchInput').value;
   const categoryFiltered = websites.filter(site => !activeCategory || site.category === activeCategory);
-  const filtered = categoryFiltered.filter(site => matchesSearch(site, query)).sort((a,b) => (b.updatedAt||0)-(a.updatedAt||0));
+  const terms = searchTerms(query);
+  const filtered = categoryFiltered
+    .map(site => ({site, score: terms.length ? searchScore(site, terms) : 1}))
+    .filter(item => item.score > 0)
+    .sort((a,b) => b.score - a.score || (b.site.updatedAt||0) - (a.site.updatedAt||0))
+    .map(item => item.site);
   const favorites = filtered.filter(site => site.favorite);
   $('favoriteCount').textContent = websites.filter(site => site.favorite).length;
   $('websiteCount').textContent = filtered.length;
@@ -145,7 +170,11 @@ async function deleteWebsite(id) {
 }
 
 fillCategories();
-document.querySelectorAll('[data-page]').forEach(btn => btn.addEventListener('click', () => showPage(btn.dataset.page)));
+document.querySelectorAll('[data-page]').forEach(btn => btn.addEventListener('click', () => {
+  // "Add website" must always open an empty form, never the last edited site.
+  if (btn.dataset.page === 'add') resetForm();
+  showPage(btn.dataset.page);
+}));
 document.querySelectorAll('[data-go-add]').forEach(btn => btn.addEventListener('click', () => { resetForm(); showPage('add'); }));
 $('categoryNav').addEventListener('click', event => {
   const button = event.target.closest('[data-category]');
@@ -193,7 +222,7 @@ $('websiteForm').addEventListener('submit', async event => {
     $('formMessage').classList.add('error');
   } finally {
     $('saveWebsite').disabled = false;
-    $('saveWebsite').innerHTML = id ? 'نوێکردنەوەی زانیاری <span>↙</span>' : 'هەڵگرتنی وێبسایت <span>↙</span>';
+    $('saveWebsite').innerHTML = $('editId').value ? 'نوێکردنەوەی زانیاری <span>↙</span>' : 'هەڵگرتنی وێبسایت <span>↙</span>';
   }
 });
 
