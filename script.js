@@ -83,6 +83,18 @@ async function toggleRecording() {
   } catch { showToast('نەتوانرا مایکرۆفۆن بکرێتەوە. ڕێگەی پێ بدە لە وێبگەڕەکە.'); }
   finally { $('recordBtn').disabled = false; }
 }
+function uploadAudio(file) {
+  if (!file) return;
+  if (!file.type.startsWith('audio/') && !/\.(mp3|m4a|ogg|wav|opus)$/i.test(file.name)) { showToast('تەنها فایلی دەنگ هەڵبژێرە.'); return; }
+  if (file.size > 500 * 1024) { showToast(`فایلەکە ${Math.ceil(file.size / 1024)} KB ـە. دەبێت تا ٥٠٠ KB بێت.`); return; }
+  stopRecording(true);
+  const reader = new FileReader();
+  const editing = $('editId').value;
+  // Ignore the file if the person left this form while it was being read.
+  reader.onload = () => { if ($('editId').value === editing && $('addPage').classList.contains('active-page')) showAudio(reader.result); };
+  reader.onerror = () => showToast('نەتوانرا فایلەکە بخوێندرێتەوە.');
+  reader.readAsDataURL(file);
+}
 function playAudio(id) {
   const site = websites.find(item => item.id === id);
   if (!site?.audio) return;
@@ -334,6 +346,8 @@ document.addEventListener('click', event => {
   if (action === 'delete') deleteWebsite(id);
 });
 $('recordBtn').addEventListener('click', toggleRecording);
+$('uploadAudioBtn').addEventListener('click', () => $('audioFile').click());
+$('audioFile').addEventListener('change', event => { uploadAudio(event.target.files[0]); event.target.value = ''; });
 $('removeAudio').addEventListener('click', () => showAudio(''));
 $('cancelEdit').addEventListener('click', () => { resetForm(); showPage('home'); });
 $('websiteForm').addEventListener('submit', async event => {
