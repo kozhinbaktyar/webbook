@@ -21,6 +21,15 @@ const db = getDatabase(app);
 const CATEGORIES = [
   'AI و زیرەکی دەستکرد','کۆدنووسی و پەرەپێدان','دیزاینی وێبسایت','چاککردنەوەی کۆمپیوتەر','چاککردنەوەی مۆبایل','ئۆتۆمبێل و میکانیک','تەندروستی','توێژینەوە و فێربوون','وێنە و ڤیدیۆ','یاریی ئۆنلاین','Excel و ئۆفیس','ئەلیکترۆنیک','ئامرازی ئۆنلاین','تریش'
 ];
+const CATEGORY_ICONS = ['🤖','💻','🎨','🖥️','📱','🚗','❤️','📚','🎬','🎮','📊','🔌','🧰','📁'];
+const PICKER_ICONS = ['📁','⭐','🍳','🏠','🗺️','🎵','📷','✈️','💰','🛒','⚽','🎓','🕌','🌱','🐾','👶','✍️','🔬','📰','🎁','⚙️','🌍','💼','🎌'];
+let customCategories = [];
+let selectedIcon = PICKER_ICONS[0];
+const allCategories = () => [
+  ...CATEGORIES.map((name,i) => ({name, icon:CATEGORY_ICONS[i]})),
+  ...customCategories
+];
+const iconFor = name => allCategories().find(c => c.name === name)?.icon || '📁';
 const $ = id => document.getElementById(id);
 let currentUser = null;
 let websites = [];
@@ -57,8 +66,14 @@ function setAuthMessage(message, error=false) {
   $('authMessage').classList.toggle('error', error);
 }
 function fillCategories() {
-  $('siteCategory').innerHTML = '<option value="">هەڵبژاردنی پۆل...</option>' + CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-  $('categoryNav').innerHTML = `<button class="category-link active" data-category=""><span class="cat-dot"></span> هەموو پۆلەکان</button>` + CATEGORIES.map(c => `<button class="category-link" data-category="${escapeHtml(c)}"><span class="cat-dot"></span>${escapeHtml(c)}</button>`).join('');
+  const chosen = $('siteCategory').value;
+  const list = allCategories();
+  $('siteCategory').innerHTML = '<option value="">هەڵبژاردنی پۆل...</option>' + list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('');
+  $('siteCategory').value = list.some(c => c.name === chosen) ? chosen : '';
+  $('categoryNav').innerHTML = [{name:'', icon:'🗂️'}, ...list].map(c => {
+    const label = c.name || 'هەموو پۆلەکان';
+    return `<button class="category-link ${c.name === activeCategory ? 'active' : ''}" data-category="${escapeHtml(c.name)}" title="${escapeHtml(label)}"><span class="cat-icon">${escapeHtml(c.icon)}</span><b>${escapeHtml(label)}</b></button>`;
+  }).join('');
 }
 function getDomain(url) { try { return new URL(url).hostname.replace(/^www\./,''); } catch { return url; } }
 // Words that describe the question, not the problem.
@@ -87,10 +102,10 @@ function searchScore(site, terms) {
 function makeCard(site) {
   const url = safeUrl(site.url);
   const domain = getDomain(site.url || '');
-  const initial = (site.name || '?').trim().charAt(0).toUpperCase();
+  const icon = iconFor(site.category);
   return `<article class="website-card">
     <div class="card-top">
-      <div class="site-favicon">${escapeHtml(initial)}</div>
+      <div class="site-favicon" title="${escapeHtml(site.category || '')}">${escapeHtml(icon)}</div>
       <div class="card-title-wrap"><h3 class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}</h3><div class="card-domain">${escapeHtml(domain)}</div></div>
       <button class="star-btn ${site.favorite ? 'is-favorite':''}" data-action="favorite" data-id="${escapeHtml(site.id)}" title="${site.favorite?'لابردنی ئەستێرە':'زیادکردن بۆ دڵخوازەکان'}">${site.favorite?'★':'☆'}</button>
     </div>
@@ -168,6 +183,66 @@ async function deleteWebsite(id) {
   try { await remove(ref(db, `websites/${currentUser.uid}/${id}`)); showToast('وێبسایتەکە سڕایەوە.'); }
   catch (error) { showToast('هەڵە لە سڕینەوە: ' + error.message); }
 }
+
+function renderIconPicker() {
+  $('iconPicker').innerHTML = PICKER_ICONS.map(i => `<button type="button" data-icon="${i}" class="${i === selectedIcon ? 'selected' : ''}">${i}</button>`).join('');
+}
+function renderCategoryList() {
+  $('customCategoryList').innerHTML = customCategories.map(c => `<li><span>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</span><button type="button" data-delete-category="${escapeHtml(c.id)}">سڕینەوە</button></li>`).join('');
+}
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('themeToggle').textContent = theme === 'dark' ? '☀️ ڕووناک' : '🌙 تاریک';
+}
+applyTheme(document.documentElement.dataset.theme || 'light');
+$('themeToggle').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(theme);
+  try { localStorage.setItem('theme', theme); } catch {}
+});
+document.querySelectorAll('[data-manage-categories]').forEach(btn => btn.addEventListener('click', event => {
+  event.preventDefault();
+  $('categoryMessage').textContent = '';
+  renderIconPicker();
+  renderCategoryList();
+  $('categoryDialog').showModal();
+}));
+$('closeCategories').addEventListener('click', () => $('categoryDialog').close());
+$('iconPicker').addEventListener('click', event => {
+  const button = event.target.closest('[data-icon]');
+  if (!button) return;
+  selectedIcon = button.dataset.icon;
+  renderIconPicker();
+});
+$('categoryForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!currentUser) return;
+  const name = $('categoryName').value.trim();
+  if (!name) return;
+  if (allCategories().some(c => normalized(c.name) === normalized(name))) { $('categoryMessage').textContent = 'ئەم پۆلە پێشتر هەیە.'; return; }
+  $('saveCategory').disabled = true;
+  try {
+    // Kept under the user's own websites path, so the existing database rules cover it.
+    await set(push(ref(db, `websites/${currentUser.uid}/_categories`)), {name, icon:selectedIcon});
+    $('categoryName').value = '';
+    $('categoryMessage').textContent = '';
+    if ($('addPage').classList.contains('active-page')) $('siteCategory').value = name;
+    $('categoryDialog').close();
+    showToast('پۆلەکە زیادکرا.');
+  } catch (error) { $('categoryMessage').textContent = 'هەڵە: ' + error.message; }
+  finally { $('saveCategory').disabled = false; }
+});
+$('customCategoryList').addEventListener('click', async event => {
+  const button = event.target.closest('[data-delete-category]');
+  const category = button && customCategories.find(c => c.id === button.dataset.deleteCategory);
+  if (!category || !currentUser) return;
+  if (!confirm(`پۆلی «${category.name}» بسڕدرێتەوە؟ وێبسایتەکانی دەچنە پۆلی «تریش».`)) return;
+  const changes = {[`_categories/${category.id}`]: null};
+  websites.filter(site => site.category === category.name).forEach(site => { changes[`${site.id}/category`] = 'تریش'; });
+  if (activeCategory === category.name) activeCategory = '';
+  try { await update(ref(db, `websites/${currentUser.uid}`), changes); }
+  catch (error) { $('categoryMessage').textContent = 'هەڵە: ' + error.message; }
+});
 
 fillCategories();
 document.querySelectorAll('[data-page]').forEach(btn => btn.addEventListener('click', () => {
@@ -268,6 +343,10 @@ onAuthStateChanged(auth, user => {
   if (unsubscribeWebsites) { unsubscribeWebsites(); unsubscribeWebsites = null; }
   if (!user) {
     websites = [];
+    customCategories = [];
+    activeCategory = '';
+    $('categoryDialog').close();
+    fillCategories();
     render();
     setSync(false,'چاوەڕوانی چوونەژوورەوە');
     return;
@@ -276,7 +355,11 @@ onAuthStateChanged(auth, user => {
   const websitesRef = ref(db, `websites/${user.uid}`);
   unsubscribeWebsites = onValue(websitesRef, snapshot => {
     const data = snapshot.val() || {};
-    websites = Object.entries(data).map(([id,value]) => ({id,...value}));
+    const {_categories = {}, ...sites} = data;
+    customCategories = Object.entries(_categories).map(([id,value]) => ({id,...value}));
+    websites = Object.entries(sites).map(([id,value]) => ({id,...value}));
+    fillCategories();
+    renderCategoryList();
     render();
     setSync(true,'داتابەیس پەیوەستە');
   }, error => {
