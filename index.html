@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=6" />
   <script>
     (function () {
       var theme;
@@ -65,7 +65,7 @@
         </div>
         <div class="search-hint">گەڕان لە ناو ناو، لینک، پۆل، شوێنی بەکارهێنان و ڕوونکردنەوەدا دەکات.</div>
 
-        <section class="content-section">
+        <section id="favoritesSection" class="content-section">
           <div class="section-heading">
             <div><span class="section-icon star-icon">★</span><h2>وێبسایتە دڵخوازەکان</h2></div>
             <span id="favoriteCount" class="count-pill">0</span>
@@ -95,7 +95,7 @@
         <form id="websiteForm" class="form-card">
           <input type="hidden" id="editId" />
           <div class="form-grid">
-            <label class="field full-field"><span>لینکی وێبسایت <b>*</b></span><input id="siteUrl" type="url" placeholder="https://example.com" required /></label>
+            <label class="field full-field"><span>لینکی وێبسایت <b>*</b></span><input id="siteUrl" type="url" placeholder="https://example.com" required /><small id="duplicateWarning" class="form-message error hidden" role="alert"></small></label>
             <label class="field"><span>ناوی وێبسایت <b>*</b></span><input id="siteName" type="text" placeholder="بۆ نموونە: Mobile Fix" required maxlength="100" /></label>
             <label class="field"><span>پۆل / کاتێگۆری <b>*</b></span><select id="siteCategory" required></select><button type="button" class="text-btn inline-add" data-manage-categories>＋ پۆلی نوێ</button></label>
             <label class="field full-field"><span>ڕوونکردنەوەی وێبسایت</span><textarea id="siteDescription" rows="4" placeholder="ئەم وێبسایتە بۆ چی بەکاردێت؟ چ جۆرە کێشەیەک چارەسەر دەکات؟"></textarea></label>
@@ -145,6 +145,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
 
-  <script type="module" src="script.js"></script>
+  <script type="module" src="script.js?v=6"></script>
 </body>
 </html>

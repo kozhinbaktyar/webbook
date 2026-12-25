@@ -119,6 +119,24 @@ function safeUrl(value) {
   try { const url = new URL(value); return ['http:','https:'].includes(url.protocol) ? url.href : ''; }
   catch { return ''; }
 }
+// http/https, "www." and a trailing slash do not make it a different website.
+function urlKey(value='') {
+  const text = String(value).trim();
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    return url.host.toLowerCase().replace(/^www\./,'') + url.pathname.replace(/\/+$/,'') + url.search + url.hash;
+  } catch { return ''; }
+}
+function findDuplicate() {
+  const key = urlKey($('siteUrl').value);
+  return key ? websites.find(site => site.id !== $('editId').value && urlKey(site.url) === key) : undefined;
+}
+function checkDuplicate() {
+  const site = findDuplicate();
+  $('duplicateWarning').textContent = site ? `ئەم وێبسایتە پێشتر داخڵ کراوە: «${site.name}» (پۆل: ${site.category})` : '';
+  $('duplicateWarning').classList.toggle('hidden', !site);
+  return site;
+}
 function showToast(message) {
   $('toast').textContent = message;
   $('toast').classList.add('show');
@@ -200,6 +218,7 @@ function render() {
   const browsing = !!activeCategory || !!query.trim();
   $('websiteCount').textContent = browsing ? filtered.length : websites.length;
   $('pickHint').classList.toggle('hidden', browsing);
+  $('favoritesSection').classList.toggle('hidden', !browsing);
   $('favoritesGrid').innerHTML = favorites.map(makeCard).join('');
   $('favoritesEmpty').classList.toggle('hidden', favorites.length > 0 || (!!query || !!activeCategory));
   $('websitesGrid').innerHTML = browsing ? filtered.map(makeCard).join('') : '';
@@ -221,6 +240,7 @@ function resetForm() {
   stopRecording(true);
   $('websiteForm').reset();
   showAudio('');
+  $('duplicateWarning').classList.add('hidden');
   $('editId').value = '';
   $('formTitle').textContent = 'زیادکردنی وێبسایتێکی نوێ';
   $('saveWebsite').innerHTML = 'هەڵگرتنی وێبسایت <span>↙</span>';
@@ -244,6 +264,7 @@ function editWebsite(id) {
   $('formTitle').textContent = 'دەستکاریکردنی وێبسایت';
   $('saveWebsite').innerHTML = 'نوێکردنەوەی زانیاری <span>↙</span>';
   $('cancelEdit').classList.remove('hidden');
+  checkDuplicate();
   showPage('add');
 }
 async function toggleFavorite(id) {
@@ -345,6 +366,7 @@ document.addEventListener('click', event => {
   if (action === 'edit') editWebsite(id);
   if (action === 'delete') deleteWebsite(id);
 });
+$('siteUrl').addEventListener('input', checkDuplicate);
 $('recordBtn').addEventListener('click', toggleRecording);
 $('uploadAudioBtn').addEventListener('click', () => $('audioFile').click());
 $('audioFile').addEventListener('change', event => { uploadAudio(event.target.files[0]); event.target.value = ''; });
@@ -368,6 +390,9 @@ $('websiteForm').addEventListener('submit', async event => {
     updatedAt:Date.now()
   };
   if (!site.name || !site.category) return;
+  const duplicate = checkDuplicate();
+  // Editing an old entry without changing its link stays possible even if a copy already exists.
+  if (duplicate && urlKey(websites.find(item => item.id === id)?.url) !== urlKey(url)) { showToast('ئەم وێبسایتە پێشتر داخڵ کراوە.'); return; }
   $('saveWebsite').disabled = true;
   $('saveWebsite').textContent = 'تکایە چاوەڕێ بکە...';
   try {
