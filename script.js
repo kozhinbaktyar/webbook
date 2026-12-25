@@ -175,7 +175,7 @@ function searchTerms(query) {
 }
 // Higher score = closer match. 0 = no match.
 function searchScore(site, terms) {
-  const fields = [[site.name,5],[site.keywords,4],[site.usage,3],[site.description,2],[site.category,1],[site.url,1]]
+  const fields = [[site.name,5],[site.keywords,4],[site.usage,3],[site.description,2],[site.benefit,2],[site.business,2],[site.category,1],[site.url,1]]
     .map(([text,weight]) => [normalized(text || ''),weight]);
   let matched = 0, points = 0;
   for (const term of terms) {
@@ -196,6 +196,7 @@ function makeCard(site) {
       <button class="star-btn ${site.favorite ? 'is-favorite':''}" data-action="favorite" data-id="${escapeHtml(site.id)}" title="${site.favorite?'لابردنی ئەستێرە':'زیادکردن بۆ دڵخوازەکان'}">${site.favorite?'★':'☆'}</button>
     </div>
     <p class="card-description">${escapeHtml(site.description || site.usage || 'هیچ ڕوونکردنەوەیەک تۆمار نەکراوە.')}</p>
+    ${site.benefit || site.business ? `<details class="card-more"><summary>ℹ️ زیاتر</summary>${site.benefit ? `<h4>💡 سوودی چییە</h4><p>${escapeHtml(site.benefit)}</p>` : ''}${site.business ? `<h4>💼 بیرۆکەی بزنس</h4><p>${escapeHtml(site.business)}</p>` : ''}</details>` : ''}
     <div class="card-meta"><span class="meta-chip">${escapeHtml(site.category || 'بێ پۆل')}</span>${site.usage ? `<span class="meta-chip">${escapeHtml(site.usage)}</span>`:''}</div>
     <div class="card-footer"><a class="open-link" href="${escapeHtml(url || '#')}" target="_blank" rel="noopener noreferrer" ${url?'':'aria-disabled="true"'}>کردنەوەی وێبسایت ↗</a><div class="card-actions">${site.audio ? `<button class="icon-action" data-action="play" data-id="${escapeHtml(site.id)}" title="گوێگرتن">🔊</button>` : ''}<button class="icon-action" data-action="edit" data-id="${escapeHtml(site.id)}" title="دەستکاری">✎</button><button class="icon-action" data-action="delete" data-id="${escapeHtml(site.id)}" title="سڕینەوە">⌫</button></div></div>
   </article>`;
@@ -260,6 +261,8 @@ function editWebsite(id) {
   $('siteDescription').value = site.description || '';
   $('siteUsage').value = site.usage || '';
   $('siteKeywords').value = site.keywords || '';
+  $('siteBenefit').value = site.benefit || '';
+  $('siteBusiness').value = site.business || '';
   $('siteFavorite').checked = !!site.favorite;
   $('formTitle').textContent = 'دەستکاریکردنی وێبسایت';
   $('saveWebsite').innerHTML = 'نوێکردنەوەی زانیاری <span>↙</span>';
@@ -385,6 +388,8 @@ $('websiteForm').addEventListener('submit', async event => {
     description:$('siteDescription').value.trim(),
     usage:$('siteUsage').value.trim(),
     keywords:$('siteKeywords').value.trim(),
+    benefit:$('siteBenefit').value.trim(),
+    business:$('siteBusiness').value.trim(),
     favorite:$('siteFavorite').checked,
     audio:audioData || null,
     updatedAt:Date.now()
