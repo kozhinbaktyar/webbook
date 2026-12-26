@@ -219,7 +219,7 @@ function render() {
   const browsing = !!activeCategory || !!query.trim();
   $('websiteCount').textContent = browsing ? filtered.length : websites.length;
   $('pickHint').classList.toggle('hidden', browsing);
-  $('favoritesSection').classList.toggle('hidden', !browsing);
+  $('favoritesSection').classList.toggle('hidden', browsing && !favorites.length);
   $('favoritesGrid').innerHTML = favorites.map(makeCard).join('');
   $('favoritesEmpty').classList.toggle('hidden', favorites.length > 0 || (!!query || !!activeCategory));
   $('websitesGrid').innerHTML = browsing ? filtered.map(makeCard).join('') : '';
@@ -368,6 +368,28 @@ document.addEventListener('click', event => {
   if (action === 'favorite') toggleFavorite(id);
   if (action === 'edit') editWebsite(id);
   if (action === 'delete') deleteWebsite(id);
+});
+// Fill the whole form from one copied block of information.
+const PASTE_FIELDS = {'لینک':'siteUrl','ناو':'siteName','پۆل':'siteCategory','ڕوونکردنەوە':'siteDescription','شوێن':'siteUsage','سوود':'siteBenefit','بزنس':'siteBusiness','وشە':'siteKeywords'};
+function fillFromText(text) {
+  let data;
+  try { data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); }
+  catch { showToast('زانیارییەکان بە دروستی کۆپی نەکراون.'); return; }
+  const missing = [];
+  for (const [key,id] of Object.entries(PASTE_FIELDS)) {
+    let value = String(data[key] ?? '').trim();
+    if (value && key === 'پۆل') value = allCategories().find(c => normalized(c.name) === normalized(value))?.name || '';
+    if (value) $(id).value = value;
+    else missing.push(key);
+  }
+  checkDuplicate();
+  showToast(missing.length ? `ئەم خانانە پڕ نەکرانەوە: ${missing.join('، ')}` : 'هەموو خانەکان پڕکرانەوە.');
+}
+$('pasteAll').addEventListener('click', async () => {
+  let text;
+  try { text = await navigator.clipboard.readText(); }
+  catch { text = prompt('زانیارییەکان لێرە پەیست بکە:'); }
+  if (text) fillFromText(text);
 });
 $('siteUrl').addEventListener('input', checkDuplicate);
 $('recordBtn').addEventListener('click', toggleRecording);
